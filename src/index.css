@@ -26,22 +26,62 @@
   font-display: swap;
 }
 
+/* ─── Palette: ink ramp (night of a codebase) — one accent ───
+   dark:  bg #0b0d14 · card #11141c · raised #1a1e28 · text #eef0f5 / #a3a9b8 / #7a8296
+   light: bg #f5f7fa · card #ffffff · raised #eceff4 · text #111827 / #4b5565 / #6b7487
+   accent: terminal green (muted) — used only on the primary action, status dot and one key line */
+
+:root {
+  --accent: #16a34a;          /* light theme accent: green-600 for contrast on light */
+}
+.dark {
+  --accent: #4ade80;          /* dark theme accent: muted terminal green */
+}
+
 html {
   scroll-behavior: smooth;
 }
 
-/* Vazirmatn as default font — covers Persian + Latin */
 body {
   font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
-  background: #fafafa;
-  color: #18181b;
+  background: #f5f7fa;
+  color: #111827;
   color-scheme: light;
+  /* Persian: zero letter-spacing everywhere, generous line-height */
+  letter-spacing: 0;
 }
 
 .dark body {
-  background: #09090b;
-  color: #f4f4f5;
+  background: #0b0d14;
+  color: #eef0f5;
   color-scheme: dark;
+}
+
+/* mono for figures, links and code-like meta */
+.font-mono-tabular {
+  font-family: ui-monospace, 'JetBrains Mono', 'Fira Code', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* terminal window frame — the hero moment */
+.term-frame {
+  background: #0d1117;
+  border: 1px solid rgba(238, 240, 245, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.dark .term-frame { background: #0d1117; }
+html:not(.dark) .term-frame {
+  background: #0d1117;
+  border-color: rgba(17, 24, 39, 0.1);
+}
+
+/* status dot — live, deliberate */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 /* respect reduced-motion preference */
@@ -56,9 +96,8 @@ body {
   }
 }
 
-/* ─── نسخه چاپی رزومه (Ctrl+P / دکمه دانلود PDF) ─── */
+/* ─── نسخه چاپی رزومه (Ctrl+P) ─── */
 @media print {
-  /* فقط محتوای اصلی — ناوبری، دکمه‌ها و افکت‌ها حذف */
   header, footer, .print\:hidden, #org-resume {
     display: none !important;
   }
@@ -66,7 +105,6 @@ body {
     background: #fff !important;
     color: #111 !important;
   }
-  /* همه سکشن‌ها در یک صفحه پیوسته، بدون انیمیشن */
   section {
     padding: 10mm 0 !important;
     break-inside: avoid;
@@ -74,14 +112,12 @@ body {
   section:first-of-type {
     min-height: auto !important;
   }
-  /* کارت‌ها: خط باریک، بدون سایه */
   .rounded-2xl {
     border: 1px solid #ddd !important;
     box-shadow: none !important;
     background: #fff !important;
     break-inside: avoid;
   }
-  /* رنگ متن‌ها روی سفید خوانا شود */
   .text-zinc-600, .text-zinc-700, .text-zinc-500, .dark .text-zinc-300, .dark .text-zinc-400 {
     color: #333 !important;
   }
@@ -91,7 +127,6 @@ body {
   .text-indigo-500, .dark .text-indigo-400 {
     color: #4338ca !important;
   }
-  /* نوارهای مهارت در چاپ: نشانگر ثابت با درصد */
   .print-bar-track {
     border: 1px solid #ccc !important;
     background: #fff !important;
@@ -101,7 +136,6 @@ body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  /* عکس پروفایل کوچک‌تر و ثابت */
   img {
     box-shadow: none !important;
   }

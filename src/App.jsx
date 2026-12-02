@@ -1,45 +1,65 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, useInView, useAnimation } from 'framer-motion'
-import { useApp, fadeUp } from './context/AppContext.jsx'
-import { CONTACT, ORG_RESUME_URL } from './config/contact.js'
-import { track, sendMessage, openResume, openPrintView } from './config/notify.js'
+import { motion, useInView } from 'framer-motion'
+import { useApp } from './context/AppContext.jsx'
+import { CONTACT } from './config/contact.js'
+import { openResume, openPrintView, track, sendMessage } from './config/notify.js'
 import { DATA } from './config/data.js'
 
-// ── small shared bits ─────────────────────────────────────────
+/* ─────────────────────────────────────────────
+   Design tokens (single source of truth)
+   Chrome: ink ramp, quiet. Accent: terminal green.
+   Radius: buttons/rows 8, cards 12–14, frame 14.
+   Motion: fade+rise 12px, 300–500ms, ease-out — no loops.
+   ───────────────────────────────────────────── */
 
-function Section({ id, title, children, className = '' }) {
+const EASE = [0.22, 1, 0.36, 1]
+
+const rise = {
+  hidden: { opacity: 0, y: 12 },
+  visible: (i = 0) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.4, delay: i * 0.05, ease: EASE },
+  }),
+}
+
+// ── shared primitives ────────────────────────────────────────
+
+function Section({ id, title, children }) {
   const ref = useRef(null)
   const inView = useInView(ref, { once: true, margin: '-60px' })
   return (
-    <section id={id} className={`scroll-mt-24 py-20 ${className}`} ref={ref}>
+    <section id={id} className="scroll-mt-24 py-16 md:py-24" ref={ref}>
       <div className="mx-auto max-w-5xl px-6">
-        <motion.h2
-          variants={fadeUp}
+        <motion.div
+          variants={rise}
           initial="hidden"
           animate={inView ? 'visible' : 'hidden'}
-          className="mb-10 text-3xl font-extrabold tracking-tight md:text-4xl"
         >
-          {title}
-          <span className="mt-2 block h-1 w-16 rounded-full bg-gradient-to-l from-indigo-500 to-violet-500" />
-        </motion.h2>
-        {children}
+          <h2 className="text-2xl font-semibold md:text-3xl">{title}</h2>
+          <div className="mt-3 h-px w-10 bg-[var(--accent)] opacity-60" />
+        </motion.div>
+        <div className="mt-10">{children}</div>
       </div>
     </section>
-
   )
 }
 
-function Card({ children, className = '', i = 0 }) {
+function Card({ children, className = '', i = 0, as = 'div', ...rest }) {
   const ref = useRef(null)
   const inView = useInView(ref, { once: true, margin: '-40px' })
+  const Comp = as
   return (
     <motion.div
       ref={ref}
-      variants={fadeUp}
+      variants={rise}
       custom={i}
       initial="hidden"
       animate={inView ? 'visible' : 'hidden'}
-      className={`rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition-colors dark:border-zinc-800 dark:bg-zinc-900 ${className}`}
+      className={`rounded-xl border p-5 md:p-6 transition-colors
+        border-[rgba(17,24,39,0.08)] bg-white
+        dark:border-[rgba(238,240,245,0.08)] dark:bg-[#11141c] ${className}`}
+      {...rest}
     >
       {children}
     </motion.div>
@@ -48,16 +68,22 @@ function Card({ children, className = '', i = 0 }) {
 
 function Chip({ children }) {
   return (
-    <span className="rounded-full border border-zinc-300 bg-zinc-50 px-3 py-1 text-sm font-medium text-zinc-700 transition-colors dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-300">
+    <span className="rounded-md border border-[rgba(17,24,39,0.1)] px-2.5 py-1 text-[13px] text-[#4b5565]
+      dark:border-[rgba(238,240,245,0.1)] dark:text-[#a3a9b8]">
       {children}
     </span>
   )
 }
 
-// ── Navbar ────────────────────────────────────────────────────
+// ↗ link marker — one quiet glyph, mirrored feel handled by direction-agnostic arrow
+function LinkMark() {
+  return <span aria-hidden className="font-mono-tabular text-[13px] text-[#7a8296] dark:text-[#7a8296]">↗</span>
+}
+
+// ── Navbar ───────────────────────────────────────────────────
 
 function Navbar() {
-  const { t, lang, setLang, theme, setTheme, isRTL } = useApp()
+  const { t, lang, setLang, theme, setTheme } = useApp()
   const [open, setOpen] = useState(false)
 
   const links = [
@@ -70,17 +96,18 @@ function Navbar() {
   ]
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-zinc-200/60 bg-white/80 backdrop-blur-md dark:border-zinc-800/60 dark:bg-zinc-950/80">
-      <nav className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
-        <a href="#top" className="font-extrabold tracking-tight">
-          PS<span className="text-indigo-500">.</span>
+    <header className="fixed inset-x-0 top-0 z-50 border-b
+      border-[rgba(17,24,39,0.08)] bg-[#f5f7fa]/90 backdrop-blur
+      dark:border-[rgba(238,240,245,0.08)] dark:bg-[#0b0d14]/90">
+      <nav className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
+        <a href="#top" className="text-[15px] font-semibold">
+          PS<span className="text-[var(--accent)]">.</span>
         </a>
 
-        {/* desktop links */}
-        <ul className="hidden items-center gap-6 text-sm font-medium md:flex">
+        <ul className="hidden items-center gap-7 text-[14px] text-[#4b5565] md:flex dark:text-[#a3a9b8]">
           {links.map(([href, label]) => (
             <li key={href}>
-              <a className="text-zinc-600 transition-colors hover:text-indigo-500 dark:text-zinc-400 dark:hover:text-indigo-400" href={href}>
+              <a className="transition-colors hover:text-[#111827] dark:hover:text-[#eef0f5]" href={href}>
                 {label}
               </a>
             </li>
@@ -90,43 +117,47 @@ function Navbar() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setLang(lang === 'fa' ? 'en' : 'fa')}
-            className="rounded-full border border-zinc-300 px-3 py-1 text-sm font-bold transition-colors hover:border-indigo-400 hover:text-indigo-500 dark:border-zinc-700 dark:hover:border-indigo-500 dark:hover:text-indigo-400"
+            className="h-8 rounded-lg border border-[rgba(17,24,39,0.1)] px-3 text-[13px] font-medium
+              transition-colors hover:border-[rgba(17,24,39,0.25)]
+              dark:border-[rgba(238,240,245,0.12)] dark:hover:border-[rgba(238,240,245,0.3)]"
             aria-label="Switch language"
           >
-            {lang === 'fa' ? 'EN' : 'فا'}
+            <span className="font-mono-tabular">{lang === 'fa' ? 'EN' : 'FA'}</span>
           </button>
           <button
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="rounded-full border border-zinc-300 p-2 transition-colors hover:border-indigo-400 dark:border-zinc-700 dark:hover:border-indigo-500"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border
+              border-[rgba(17,24,39,0.1)] transition-colors hover:border-[rgba(17,24,39,0.25)]
+              dark:border-[rgba(238,240,245,0.12)] dark:hover:border-[rgba(238,240,245,0.3)]"
             aria-label="Toggle theme"
           >
             {theme === 'dark' ? '☀️' : '🌙'}
           </button>
-          {/* mobile menu button */}
           <button
             onClick={() => setOpen(!open)}
-            className="rounded-full border border-zinc-300 p-2 md:hidden dark:border-zinc-700"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border
+              border-[rgba(17,24,39,0.1)] md:hidden
+              dark:border-[rgba(238,240,245,0.12)]"
             aria-label="Menu"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               {open ? <path d="M18 6L6 18M6 6l12 12" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
             </svg>
           </button>
         </div>
       </nav>
 
-      {/* mobile menu */}
       {open && (
         <motion.ul
-          initial={{ opacity: 0, y: -8 }}
+          initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
-          className="border-t border-zinc-200 bg-white px-6 py-4 text-sm font-medium md:hidden dark:border-zinc-800 dark:bg-zinc-950"
+          transition={{ duration: 0.18, ease: EASE }}
+          className="border-t border-[rgba(17,24,39,0.08)] bg-[#f5f7fa] px-6 py-3 text-[14px]
+            md:hidden dark:border-[rgba(238,240,245,0.08)] dark:bg-[#0b0d14]"
         >
           {links.map(([href, label]) => (
-            <li key={href} className="py-2">
-              <a href={href} onClick={() => setOpen(false)}>
-                {label}
-              </a>
+            <li key={href} className="py-2.5">
+              <a href={href} onClick={() => setOpen(false)}>{label}</a>
             </li>
           ))}
         </motion.ul>
@@ -135,22 +166,121 @@ function Navbar() {
   )
 }
 
-// ── Hero ──────────────────────────────────────────────────────
+// ── Hero: asymmetric split — text right (RTL start), terminal frame left ──
 
-function Typewriter({ words, isRTL }) {
+function Hero() {
+  const { t, lang, isRTL } = useApp()
+  const { t: tAll } = useApp()
+
+  // signature: quiet terminal-style status line, real facts only
+  const statusItems = isRTL
+    ? ['آماده همکاری', 'فول‌استک', 'زنجان']
+    : ['available', 'full-stack', 'zanjan']
+
+  return (
+    <section id="top" className="flex min-h-screen items-center">
+      <div className="mx-auto grid w-full max-w-5xl items-center gap-12 px-6 py-24 md:grid-cols-[1.1fr_0.9fr]">
+        {/* text block — start side */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: EASE }}
+        >
+          <h1 className="text-4xl font-semibold md:text-6xl">{t.hero.name}</h1>
+
+          <p className="mt-4 text-lg text-[#4b5565] md:text-xl dark:text-[#a3a9b8]">
+            <Typewriter words={t.hero.roles} />
+          </p>
+
+          {/* signature: status line */}
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono-tabular text-[13px] text-[#7a8296]">
+            <span className="flex items-center gap-2">
+              <span className="status-dot" />
+              <span>{statusItems[0]}</span>
+            </span>
+            <span aria-hidden>·</span>
+            <span>{statusItems[1]}</span>
+            <span aria-hidden>·</span>
+            <span>{statusItems[2]}</span>
+          </div>
+
+          <p className="mt-6 max-w-md leading-8 text-[#4b5565] dark:text-[#a3a9b8]">
+            {t.hero.subtitle}
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <a
+              href="#about"
+              className="inline-flex h-11 items-center rounded-lg bg-[var(--accent)] px-5 text-[15px] font-medium text-white
+                transition-opacity hover:opacity-90
+                dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
+            >
+              {t.hero.cta}
+            </a>
+            <button
+              onClick={() => { track('resume_print_view'); openResume() }}
+              className="inline-flex h-11 items-center rounded-lg border border-[rgba(17,24,39,0.15)] bg-white px-5
+                text-[15px] font-medium transition-colors hover:border-[rgba(17,24,39,0.3)]
+                dark:border-[rgba(238,240,245,0.15)] dark:bg-transparent dark:hover:border-[rgba(238,240,245,0.35)]"
+            >
+              {t.hero.download}
+            </button>
+          </div>
+        </motion.div>
+
+        {/* terminal frame — end side (the moment) */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1, ease: EASE }}
+          className="term-frame"
+        >
+          {/* title bar */}
+          <div className="flex items-center gap-2 border-b border-[rgba(238,240,245,0.08)] px-4 py-3">
+            <span className="h-3 w-3 rounded-full bg-[#ff5f57]/80" />
+            <span className="h-3 w-3 rounded-full bg-[#febc2e]/80" />
+            <span className="h-3 w-3 rounded-full bg-[#28c840]/80" />
+            <span className="ms-3 font-mono-tabular text-[12px] text-[#7a8296]" dir="ltr">~ whoami</span>
+          </div>
+          {/* body */}
+          <div className="p-5 md:p-6">
+            <img
+              src="./me.jpg"
+              alt={t.hero.name}
+              className="h-44 w-44 rounded-lg object-cover object-top md:h-52 md:w-52"
+            />
+            <div className="mt-5 space-y-1.5 font-mono-tabular text-[13px] leading-7 text-[#a3a9b8]" dir="ltr">
+              <p>
+                <span className="text-[#4ade80]">$</span> cat about.txt
+              </p>
+              <p className="text-[#eef0f5]" dir={isRTL ? 'rtl' : 'ltr'}>
+                {isRTL ? 'برنامه‌نویس فول‌استک — پارک علم و فناوری زنجان' : 'Full-stack dev — Zanjan S&T Park'}
+              </p>
+              <p>
+                <span className="text-[#4ade80]">$</span> ls skills
+              </p>
+              <p className="text-[#eef0f5]">python · django · react · node · mysql · mongo</p>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  )
+}
+
+function Typewriter({ words }) {
   const [wordIndex, setWordIndex] = useState(0)
   const [text, setText] = useState('')
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     const word = words[wordIndex % words.length]
-    const speed = deleting ? 40 : 90
-
+    const speed = deleting ? 35 : 85
     const timer = setTimeout(() => {
       if (!deleting) {
         const next = word.slice(0, text.length + 1)
         setText(next)
-        if (next === word) setTimeout(() => setDeleting(true), 1400)
+        if (next === word) setTimeout(() => setDeleting(true), 1800)
       } else {
         const next = word.slice(0, text.length - 1)
         setText(next)
@@ -164,125 +294,50 @@ function Typewriter({ words, isRTL }) {
   }, [text, deleting, wordIndex, words])
 
   return (
-    <span className="text-indigo-500 dark:text-indigo-400">
+    <span className="text-[#111827] dark:text-[#eef0f5]">
       {text}
-      <span className="animate-pulse">|</span>
+      <span className="ms-0.5 inline-block h-4 w-0.5 translate-y-0.5 bg-[var(--accent)]" />
     </span>
   )
 }
 
-function Hero() {
-  const { t, isRTL, lang } = useApp()
-  return (
-    <section id="top" className="relative flex min-h-screen items-center justify-center overflow-hidden">
-      {/* soft gradient blobs */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <motion.div
-          className="absolute -top-24 right-[-10%] h-80 w-80 rounded-full bg-indigo-300/40 blur-3xl dark:bg-indigo-600/15"
-          animate={{ y: [0, 30, 0] }}
-          transition={{ duration: 10, repeat: true, ease: 'easeInOut' }}
-        />
-        <motion.div
-          className="absolute bottom-[-10%] left-[-10%] h-80 w-80 rounded-full bg-violet-300/40 blur-3xl dark:bg-violet-600/15"
-          animate={{ y: [0, -30, 0] }}
-          transition={{ duration: 12, repeat: true, ease: 'easeInOut' }}
-        />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: 'easeOut' }}
-        className="relative z-10 mx-auto max-w-3xl px-6 text-center"
-      >
-        {/* profile photo with animated gradient ring */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, delay: 0.15, ease: 'easeOut' }}
-          className="relative mx-auto mb-6 h-36 w-36 md:h-44 md:w-44"
-        >
-          <motion.span
-            aria-hidden
-            className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-indigo-500 via-violet-500 to-fuchsia-500"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 8, repeat: true, ease: 'linear' }}
-          />
-          <img
-            src="./me.jpg"
-            alt={t.hero.name}
-            className="relative h-full w-full rounded-full border-4 border-white object-cover object-top shadow-xl dark:border-zinc-900"
-          />
-        </motion.div>
-
-        <h1 className="mb-4 text-5xl font-black tracking-tight md:text-7xl">
-          {t.hero.name}
-        </h1>
-        <p className="mb-6 text-2xl font-bold md:text-3xl">
-          <Typewriter words={t.hero.roles} isRTL={isRTL} />
-        </p>
-        <p className="mx-auto mb-10 max-w-xl text-lg text-zinc-600 dark:text-zinc-400">
-          {t.hero.subtitle}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-4">
-          <a
-            href="#about"
-            className="rounded-full bg-indigo-600 px-7 py-3 font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500"
-          >
-            {t.hero.cta}
-          </a>
-          <a
-            href={DATA.site.resumePdfUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => track('resume_download')}
-            className="rounded-full border border-zinc-300 px-7 py-3 font-bold transition hover:border-indigo-400 hover:text-indigo-500 dark:border-zinc-700 dark:hover:border-indigo-500 dark:hover:text-indigo-400"
-          >
-            📄 {t.hero.download}
-          </a>
-        </div>
-      </motion.div>
-    </section>
-  )
-}
-
-// ── About ─────────────────────────────────────────────────────
+// ── About ────────────────────────────────────────────────────
 
 function About() {
   const { t } = useApp()
   return (
     <Section id="about" title={t.about.title}>
       <Card>
-        <p className="text-lg leading-9 text-zinc-700 dark:text-zinc-300">{t.about.body}</p>
+        <p className="max-w-3xl leading-9 text-[#4b5565] dark:text-[#a3a9b8]">{t.about.body}</p>
       </Card>
     </Section>
   )
 }
 
-// ── Skills (animated bars) ────────────────────────────────────
+// ── Skills ───────────────────────────────────────────────────
 
-function SkillBar({ skill, i }) {
+function SkillRow({ skill, i }) {
   const ref = useRef(null)
   const inView = useInView(ref, { once: true, margin: '-40px' })
   return (
-    <div ref={ref}>
-      <div className="mb-1.5 flex items-center justify-between text-sm font-semibold">
-        <span>{skill.name}</span>
+    <div ref={ref} variants={rise} initial="hidden" animate={inView ? 'visible' : 'hidden'}>
+      <div className="mb-2 flex items-baseline justify-between">
+        <span className="text-[15px] font-medium">{skill.name}</span>
         <motion.span
           initial={{ opacity: 0 }}
           animate={inView ? { opacity: 1 } : {}}
-          transition={{ delay: 0.6 + i * 0.08 }}
-          className="font-mono text-zinc-500 dark:text-zinc-400"
+          transition={{ delay: 0.5 + i * 0.05 }}
+          className="font-mono-tabular text-[13px] text-[#7a8296]"
         >
-          {skill.level}%
+          <bdi>{skill.level}%</bdi>
         </motion.span>
       </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-200 print-bar-track dark:bg-zinc-800">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[rgba(17,24,39,0.06)] dark:bg-[rgba(238,240,245,0.08)]">
         <motion.div
-          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 print-bar-fill"
+          className="h-full rounded-full bg-[var(--accent)] opacity-80"
           initial={{ width: 0 }}
           animate={inView ? { width: `${skill.level}%` } : {}}
-          transition={{ duration: 1, delay: i * 0.08, ease: 'easeOut' }}
+          transition={{ duration: 0.7, delay: i * 0.05, ease: EASE }}
         />
       </div>
     </div>
@@ -293,12 +348,12 @@ function Skills() {
   const { t } = useApp()
   return (
     <Section id="skills" title={t.skills.title}>
-      <div className="grid gap-x-10 gap-y-5 md:grid-cols-2">
+      <div className="grid gap-x-12 gap-y-6 md:grid-cols-2">
         {t.skills.main.map((s, i) => (
-          <SkillBar key={s.name} skill={s} i={i} />
+          <SkillRow key={s.name} skill={s} i={i} />
         ))}
       </div>
-      <div className="mt-8 flex flex-wrap gap-2.5">
+      <div className="mt-8 flex flex-wrap gap-2">
         {t.skills.tags.map((tag) => (
           <Chip key={tag}>{tag}</Chip>
         ))}
@@ -307,22 +362,26 @@ function Skills() {
   )
 }
 
-// ── Experience ────────────────────────────────────────────────
+// ── Experience ───────────────────────────────────────────────
 
 function Experience() {
-  const { t, isRTL } = useApp()
+  const { t } = useApp()
   return (
     <Section id="experience" title={t.experience.title}>
-      <div className="relative border-s-2 border-zinc-200 ps-8 dark:border-zinc-800">
+      <div className="space-y-6">
         {t.experience.items.map((item, i) => (
-          <Card key={i} i={i} className="mb-6">
-            <span className="absolute -start-[41px] top-8 h-4 w-4 rounded-full border-4 border-white bg-indigo-500 dark:border-zinc-950" />
-            <h3 className="text-xl font-bold">{item.role}</h3>
-            <p className="font-medium text-indigo-500 dark:text-indigo-400">{item.org}</p>
-            <p className="mb-3 font-mono text-sm text-zinc-500 dark:text-zinc-400">{item.period}</p>
-            <ul className="list-inside list-disc space-y-1.5 text-zinc-600 dark:text-zinc-300">
+          <Card key={i} i={i}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h3 className="text-lg font-medium">{item.role}</h3>
+              <span className="font-mono-tabular text-[13px] text-[#7a8296]">{item.period}</span>
+            </div>
+            <p className="mt-1 text-[15px] text-[var(--accent)] dark:text-[#4ade80]">{item.org}</p>
+            <ul className="mt-4 space-y-2 text-[15px] leading-7 text-[#4b5565] dark:text-[#a3a9b8]">
               {item.bullets.map((b, j) => (
-                <li key={j}>{b}</li>
+                <li key={j} className="flex gap-3">
+                  <span aria-hidden className="mt-[0.7em] h-1 w-1 shrink-0 rounded-full bg-[#7a8296]" />
+                  <span>{b}</span>
+                </li>
               ))}
             </ul>
           </Card>
@@ -332,31 +391,44 @@ function Experience() {
   )
 }
 
-// ── Projects ──────────────────────────────────────────────────
+// ── Projects ─────────────────────────────────────────────────
 
 function Projects() {
-  const { t, isRTL } = useApp()
+  const { t } = useApp()
   return (
     <Section id="projects" title={t.projects.title}>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         {t.projects.items.map((p, i) => {
           const inner = (
             <>
-              <h3 className="mb-1.5 text-xl font-bold">
-                {p.name}
-                {p.url && <span className="ms-2 text-sm text-indigo-500">↗</span>}
-              </h3>
-              <p className="text-zinc-600 dark:text-zinc-300">{p.desc}</p>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-[17px] font-medium">{p.name}</h3>
+                {p.url && <LinkMark />}
+              </div>
+              <p className="mt-2 leading-7 text-[#4b5565] dark:text-[#a3a9b8]">{p.desc}</p>
+              {p.url && (
+                <p className="mt-3 font-mono-tabular text-[12px] text-[#7a8296]" dir="ltr">
+                  {p.url.replace(/^https?:\/\//, '')}
+                </p>
+              )}
             </>
           )
+          const cls = 'h-full transition-colors'
           return p.url ? (
-            <a key={p.name} href={p.url} target="_blank" rel="noopener noreferrer" className="block" onClick={() => track('project_click', { project: p.name })}>
-              <Card i={i} className="h-full transition hover:-translate-y-1 hover:shadow-md">
+            <a
+              key={p.name}
+              href={p.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block"
+              onClick={() => track('project_click', { project: p.name })}
+            >
+              <Card i={i} className={cls}>
                 {inner}
               </Card>
             </a>
           ) : (
-            <Card key={p.name} i={i} className="h-full">
+            <Card key={p.name} i={i} className={cls}>
               {inner}
             </Card>
           )
@@ -366,39 +438,40 @@ function Projects() {
   )
 }
 
-// ── Education ─────────────────────────────────────────────────
+// ── Education ────────────────────────────────────────────────
 
 function Education() {
   const { t } = useApp()
   return (
     <Section id="education" title={t.education.title}>
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {t.education.items.map((e, i) => (
           <Card key={i} i={i}>
-            <h3 className="text-lg font-bold">{e.degree}</h3>
-            {e.org && <p className="font-medium text-indigo-500 dark:text-indigo-400">{e.org}</p>}
-            <p className="font-mono text-sm text-zinc-500 dark:text-zinc-400">{e.period}</p>
-            {e.note && <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{e.note}</p>}
+            <h3 className="text-[16px] font-medium">{e.degree}</h3>
+            {e.org && <p className="mt-1 text-[14px] text-[#7a8296]">{e.org}</p>}
+            <p className="mt-2 font-mono-tabular text-[13px] text-[#7a8296]">{e.period}</p>
+            {e.note && <p className="mt-3 text-[14px] text-[#4b5565] dark:text-[#a3a9b8]">{e.note}</p>}
           </Card>
         ))}
       </div>
 
-      {/* honors & courses */}
-      <Card className="mt-8">
-        <h3 className="mb-4 text-lg font-bold">{t.honors.title}</h3>
-        <ul className="list-inside list-disc space-y-2 text-zinc-600 dark:text-zinc-300">
+      <Card className="mt-4">
+        <h3 className="text-[16px] font-medium">{t.honors.title}</h3>
+        <ul className="mt-4 space-y-2.5 text-[15px] leading-7 text-[#4b5565] dark:text-[#a3a9b8]">
           {t.honors.items.map((h, i) => (
-            <li key={i}>{h}</li>
+            <li key={i} className="flex gap-3">
+              <span aria-hidden className="mt-[0.75em] h-1 w-1 shrink-0 rounded-full bg-[#7a8296]" />
+              <span>{h}</span>
+            </li>
           ))}
         </ul>
       </Card>
 
-      {/* languages */}
-      <div className="mt-8 grid gap-5 sm:grid-cols-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {t.languages.items.map((l, i) => (
-          <Card key={l.name} i={i} className="text-center">
-            <p className="text-lg font-bold">{l.name}</p>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">{l.level}</p>
+          <Card key={l.name} i={i}>
+            <p className="text-[15px] font-medium">{l.name}</p>
+            <p className="mt-1 text-[13px] text-[#7a8296]">{l.level}</p>
           </Card>
         ))}
       </div>
@@ -406,25 +479,28 @@ function Education() {
   )
 }
 
-// ── Corporate resume ──────────────────────────────────────────
+// ── Corporate resume ─────────────────────────────────────────
 
 function OrgResume() {
   const { t } = useApp()
   return (
     <Section id="org-resume" title={t.orgResume.title}>
       <Card className="text-center">
-        <p className="mb-5 text-zinc-600 dark:text-zinc-300">{t.orgResume.body}</p>
+        <p className="text-[#4b5565] dark:text-[#a3a9b8]">{t.orgResume.body}</p>
         {DATA.site.orgResumeUrl ? (
           <a
             href={DATA.site.orgResumeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block rounded-full bg-indigo-600 px-7 py-3 font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500"
+            className="mt-5 inline-flex h-11 items-center rounded-lg bg-[var(--accent)] px-5 text-[15px] font-medium text-white
+              transition-opacity hover:opacity-90 dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
           >
-            {t.orgResume.title} ↗
+            {t.orgResume.title} <span className="ms-2 font-mono-tabular text-[13px]">↗</span>
           </a>
         ) : (
-          <span className="inline-block cursor-not-allowed rounded-full border border-dashed border-zinc-400 px-7 py-3 font-bold text-zinc-500 dark:border-zinc-600">
+          <span className="mt-5 inline-flex h-11 items-center rounded-lg border border-dashed
+            border-[rgba(17,24,39,0.2)] px-5 text-[15px] text-[#7a8296]
+            dark:border-[rgba(238,240,245,0.2)]">
             {t.orgResume.title}
           </span>
         )}
@@ -433,13 +509,13 @@ function OrgResume() {
   )
 }
 
-// ── Contact / Footer ──────────────────────────────────────────
+// ── Message form ─────────────────────────────────────────────
 
 function MessageForm() {
   const { t, lang } = useApp()
   const [name, setName] = useState('')
   const [msg, setMsg] = useState('')
-  const [state, setState] = useState('idle') // idle | sending | sent | error
+  const [state, setState] = useState('idle')
 
   const fa = lang === 'fa'
   const submit = async (e) => {
@@ -453,22 +529,28 @@ function MessageForm() {
   }
 
   const labels = fa
-    ? { name: 'نام شما', msg: 'پیام شما', send: 'ارسال پیام', sending: 'در حال ارسال…', sent: '✓ ارسال شد — ممنون!', error: '✗ خطا — از تلگرام استفاده کنید', title: 'یا مستقیم پیام بدهید:' }
-    : { name: 'Your name', msg: 'Your message', send: 'Send message', sending: 'Sending…', sent: '✓ Sent — thank you!', error: '✗ Error — use Telegram instead', title: 'Or send a direct message:' }
+    ? { name: 'نام شما', msg: 'پیام شما', send: 'ارسال پیام', sending: 'در حال ارسال…', sent: 'پیام ارسال شد', error: 'خطا — از تلگرام استفاده کنید', title: 'یا مستقیم پیام بدهید' }
+    : { name: 'Your name', msg: 'Your message', send: 'Send message', sending: 'Sending…', sent: 'Message sent', error: 'Error — use Telegram instead', title: 'Or send a direct message' }
 
   if (state === 'sent') {
-    return <p className="mt-6 font-bold text-green-600 dark:text-green-400">{labels.sent}</p>
+    return (
+      <p className="mt-6 flex items-center gap-2 text-[15px] text-[var(--accent)]">
+        <span className="status-dot" /> {labels.sent}
+      </p>
+    )
   }
 
   return (
     <form onSubmit={submit} className="mx-auto mt-8 max-w-md text-start">
-      <p className="mb-3 text-sm text-zinc-500 dark:text-zinc-400">{labels.title}</p>
+      <p className="mb-3 text-[13px] text-[#7a8296]">{labels.title}</p>
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder={labels.name}
         required
-        className="mb-3 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-800"
+        className="mb-3 w-full rounded-lg border border-[rgba(17,24,39,0.12)] bg-white px-4 py-2.5 text-[14px]
+          outline-none transition-colors focus:border-[var(--accent)]
+          dark:border-[rgba(238,240,245,0.12)] dark:bg-[#1a1e28]"
       />
       <textarea
         value={msg}
@@ -476,56 +558,61 @@ function MessageForm() {
         placeholder={labels.msg}
         required
         rows={4}
-        className="mb-3 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-800"
+        className="mb-3 w-full rounded-lg border border-[rgba(17,24,39,0.12)] bg-white px-4 py-2.5 text-[14px]
+          outline-none transition-colors focus:border-[var(--accent)]
+          dark:border-[rgba(238,240,245,0.12)] dark:bg-[#1a1e28]"
       />
       <button
         type="submit"
         disabled={state === 'sending'}
-        className="w-full rounded-xl bg-indigo-600 px-5 py-2.5 font-bold text-white transition hover:bg-indigo-500 disabled:opacity-60"
+        className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[var(--accent)] px-5
+          text-[15px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60
+          dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
       >
         {state === 'sending' ? labels.sending : labels.send}
       </button>
-      {state === 'error' && <p className="mt-2 text-sm text-red-500">{labels.error}</p>}
+      {state === 'error' && <p className="mt-2 text-[13px] text-[#dc2626]">{labels.error}</p>}
     </form>
   )
 }
 
+// ── Contact ──────────────────────────────────────────────────
+
 function Contact() {
   const { t, lang } = useApp()
   const channels = [
-    CONTACT.email && { label: 'Email', value: CONTACT.email, href: `mailto:${CONTACT.email}`, ev: 'contact_email' },
-    CONTACT.github && { label: 'GitHub', value: `github.com/${CONTACT.github}`, href: `https://github.com/${CONTACT.github}`, ev: 'contact_github' },
-    CONTACT.linkedin && { label: 'LinkedIn', value: 'LinkedIn', href: CONTACT.linkedin, ev: 'contact_linkedin' },
-    CONTACT.telegram && { label: 'Telegram', value: '@IcyParsa', href: CONTACT.telegram, ev: 'contact_telegram' },
-    CONTACT.phone && { label: 'Phone', value: CONTACT.phone, href: `tel:${CONTACT.phone.replace(/\s/g, '')}`, ev: 'contact_phone' },
+    CONTACT.email && { label: 'Email', href: `mailto:${CONTACT.email}`, ev: 'contact_email', value: CONTACT.email },
+    CONTACT.github && { label: 'GitHub', href: `https://github.com/${CONTACT.github}`, ev: 'contact_github', value: `github.com/${CONTACT.github}` },
+    CONTACT.linkedin && { label: 'LinkedIn', href: CONTACT.linkedin, ev: 'contact_linkedin', value: 'LinkedIn' },
+    CONTACT.telegram && { label: 'Telegram', href: CONTACT.telegram, ev: 'contact_telegram', value: '@IcyParsa' },
+    CONTACT.phone && { label: 'Phone', href: `tel:${CONTACT.phone.replace(/\s/g, '')}`, ev: 'contact_phone', value: CONTACT.phone },
   ].filter(Boolean)
 
   return (
     <Section id="contact" title={t.contact.title}>
-      <Card className="text-center">
-        <p className="mb-6 text-zinc-600 dark:text-zinc-300">{t.contact.body}</p>
-        {channels.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            {channels.map((c) => (
-              <a
-                key={c.label}
-                href={c.href}
-                target={c.href.startsWith('http') ? '_blank' : undefined}
-                rel="noopener noreferrer"
-                onClick={() => track(c.ev)}
-                className="rounded-full border border-zinc-300 px-5 py-2.5 font-semibold transition hover:border-indigo-400 hover:text-indigo-500 dark:border-zinc-700 dark:hover:border-indigo-500 dark:hover:text-indigo-400"
-              >
-                {c.label} ↗
-              </a>
-            ))}
-          </div>
-        ) : (
-          <p className="font-mono text-sm text-zinc-500 dark:text-zinc-400">
-            {/* placeholders visible until contact info is provided */}
-            email · github · linkedin — coming soon
-          </p>
-        )}
-        <div className="mt-6">
+      <Card>
+        <p className="text-[#4b5565] dark:text-[#a3a9b8]">{t.contact.body}</p>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          {channels.map((c) => (
+            <a
+              key={c.label}
+              href={c.href}
+              target={c.href.startsWith('http') ? '_blank' : undefined}
+              rel="noopener noreferrer"
+              onClick={() => track(c.ev)}
+              className="group flex items-center justify-between rounded-lg border
+                border-[rgba(17,24,39,0.08)] px-4 py-3 transition-colors hover:border-[rgba(17,24,39,0.25)]
+                dark:border-[rgba(238,240,245,0.08)] dark:hover:border-[rgba(238,240,245,0.25)]"
+            >
+              <span className="flex items-center gap-3">
+                <span className="text-[14px] font-medium">{c.label}</span>
+                <span className="font-mono-tabular text-[12px] text-[#7a8296]" dir="ltr">{c.value}</span>
+              </span>
+              <span className="font-mono-tabular text-[13px] text-[#7a8296] transition-colors group-hover:text-[#4b5565] dark:group-hover:text-[#eef0f5]">↗</span>
+            </a>
+          ))}
+        </div>
+        <div className="mt-5">
           <Chip>{CONTACT.location[lang]}</Chip>
         </div>
         <MessageForm />
@@ -537,13 +624,14 @@ function Contact() {
 function Footer() {
   const { t } = useApp()
   return (
-    <footer className="border-t border-zinc-200 py-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+    <footer className="border-t border-[rgba(17,24,39,0.08)] py-8 text-center text-[13px] text-[#7a8296]
+      dark:border-[rgba(238,240,245,0.08)]">
       {t.footer}
     </footer>
   )
 }
 
-// ── App ───────────────────────────────────────────────────────
+// ── App ──────────────────────────────────────────────────────
 
 export default function App() {
   return (
